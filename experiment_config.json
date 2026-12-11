@@ -1,0 +1,36 @@
+{
+  "source": {
+    "archive_site": "https://www.knmi.nl/nederland-nu/klimatologie/uurgegevens",
+    "archive_years": [2011, 2020],
+    "upstream_repo": "https://github.com/HansBambel/multidim_conv",
+    "upstream_commit": "4c5570819b31e28fedeb78683d6c2a259eaf7dce",
+    "stations": {"240": "Schiphol", "260": "De Bilt", "270": "Leeuwarden", "280": "Eelde", "344": "Rotterdam", "370": "Eindhoven", "380": "Maastricht"}
+  },
+  "data": {
+    "features": {"FH": "m/s", "DD": "degrees", "T": "degC", "TD": "degC", "P": "hPa", "RH": "mm"},
+    "target": "FH",
+    "timezone": "UTC",
+    "hour_label": "Start of hourly interval, HH - 1",
+    "split_inclusive": {"train": ["2011-01-01", "2017-12-31"], "validation": ["2018-01-01", "2018-12-31"], "test": ["2019-01-01", "2020-03-29"]},
+    "input_shape": [7, 6, 6],
+    "output_cities": 7,
+    "horizons_hours": [1, 2, 3, 4],
+    "input_fill": "Per station and feature, causal forward fill up to 3 hours within split, then training median",
+    "label_filter": "Observed FH required for all 7 stations at both the window endpoint and target",
+    "scaler": "Training-only MinMaxScaler, fitted after input imputation"
+  },
+  "training": {
+    "seeds": [42, 2023, 2024, 2025, 3407],
+    "deep": {"batch_size": 64, "max_epochs": 150, "patience": 20, "optimizer": "Adam", "learning_rate": 0.001, "loss": "L1"},
+    "models": {
+      "MultidimensionalCNN": {"implementation": "MultidimConvNetwork", "kernels_per_layer": 16, "hidden_neurons": 128},
+      "CNN2D": {"implementation": "CNN2DWind_NL", "feature_maps": 32, "hidden_neurons": 128},
+      "LSTM": {"input_size": 42, "hidden_size": 64, "num_layers": 2, "dropout": 0.2},
+      "GRU": {"input_size": 42, "hidden_size": 64, "num_layers": 2, "dropout": 0.2},
+      "RandomForest": {"n_estimators": 300, "max_features": 1.0, "min_samples_leaf": 2, "n_jobs": -1},
+      "XGBoost": {"wrapper": "MultiOutputRegressor", "n_estimators": 300, "max_depth": 5, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "reg_lambda": 1.0, "tree_method": "hist", "objective": "reg:squarederror"},
+      "Persistence": {"prediction": "Most recent observed FH in each station", "uses_training": false}
+    }
+  },
+  "evaluation": {"metrics": ["MAE", "RMSE", "R2"], "averaging": "Station-wise scores followed by station macro average", "dispersion": "Sample standard deviation across the five seeds; none for Persistence"}
+}
